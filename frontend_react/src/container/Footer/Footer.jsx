@@ -2,15 +2,20 @@ import React, { useState } from 'react';
 
 import { images } from '../../constants';
 import { AppWrap, MotionWrap } from '../../wrapper';
-import { client } from '../../client';
 
 
-import './Footer.scss'; 
+import './Footer.scss';
+
+// Submissions go to Netlify Forms (form "contact", registered by the hidden
+// form in public/index.html), so the browser never needs a Sanity write token.
+const encode = (data) => new URLSearchParams(data).toString();
+
 const Footer = () => {
 
   const [formData, setFormData] = useState({name: '', email: '', message: ''});
   const [isFormSubmitted, setIsFormSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const {name, email, message} = formData;
   const handleChangeInput = (e) => {
@@ -19,21 +24,26 @@ const Footer = () => {
   }
 
   const handleSubmit = () => {
+    if (!name.trim() || !email.trim() || !message.trim()) {
+      setError('Please fill in your name, email and message.');
+      return;
+    }
+    setError('');
     setLoading(true);
 
-    const contact = {
-      _type: 'contact',
-      name: name,
-      email: email,
-      message: message
-    }
-
-    client.create(contact)
-    .then(res => {
-      setLoading(false);
-      setIsFormSubmitted(true);
+    fetch('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: encode({ 'form-name': 'contact', name, email, message }),
     })
-
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setIsFormSubmitted(true);
+      })
+      .catch(() => {
+        setError('Sending failed. Please try again, or email me directly.');
+      })
+      .finally(() => setLoading(false));
   }
 
 
@@ -66,7 +76,8 @@ const Footer = () => {
           <div className="app__flex">
             <textarea className='p-text' name="message" placeholder='Your message'  value={message} onChange={handleChangeInput} ></textarea>
           </div>
-            <button type='button' className='p-text' onClick={handleSubmit}>{loading ? 'Sending' : 'Send Message'}</button>
+          {error && <p className='p-text' role='alert'>{error}</p>}
+            <button type='button' className='p-text' onClick={handleSubmit} disabled={loading}>{loading ? 'Sending' : 'Send Message'}</button>
         </div>
         :
         <div className='app__footer-form app__flex'>
